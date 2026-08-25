@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Presenter</title>
+<!--
+  Janela do apresentador — neutra de marca, sem dependências externas.
+  Abra pelo deck com a tecla "P", ou direto: presenter.html?deck=meu-deck.html
+  (?id= opcional, quando o deck define data-deck-id próprio).
+
+  O protocolo de sync mora numa implementação só: Deck.bus(), dentro de
+  js/deck.js — este arquivo o carrega como biblioteca (sem slides, o motor
+  não inicia). Canal duplo BroadcastChannel + localStorage: funciona em
+  http(s) e em file://.
+
+  As molduras renderizam o deck num palco fixo de 1600x900 e reduzem por
+  transform — sem isso o clamp() do tema calcula a tipografia sobre a
+  largura do iframe e o conteúdo estoura a miniatura. ?still=1 impede a
+  miniatura de abrir canal e sequestrar o presenter.
+-->
+<style>
+  :root{--accent:#7c6cf0;--accent2:#5a4ad6;--ok:#4ED3B4;--late:#FF6B6B}
+  *{box-sizing:border-box;margin:0}
+  body{background:#0b0b10;color:#e8e8ee;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;height:100vh;overflow:hidden;display:flex;flex-direction:column}
+  header{display:flex;align-items:center;justify-content:space-between;padding:14px 24px;border-bottom:1px solid #1c1c26;flex-shrink:0;gap:20px}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  .clockbox{display:flex;align-items:center;gap:14px}
+  .timer{font-family:ui-monospace,Menlo,monospace;font-size:2rem;font-weight:700;letter-spacing:.04em}
+  .timer.run{color:var(--ok)}
+  .delta{font-family:ui-monospace,Menlo,monospace;font-size:1.3rem;font-weight:700;padding:4px 12px;border-radius:8px;background:#14141c;border:1px solid #23232e;color:#7a7a90;white-space:nowrap}
+  .delta.late{color:var(--late);border-color:rgba(255,107,107,.4)}
+  .delta.early{color:var(--ok);border-color:rgba(78,211,180,.4)}
+  .tbtns{display:flex;gap:8px}
+  .mini{background:#1c1c26;border:1px solid #2a2a38;color:#cfcfe0;border-radius:8px;padding:6px 12px;font-family:ui-monospace,Menlo,monospace;font-size:.8rem;cursor:pointer}
+  .mini:hover{background:#2a2a38}
+  .deckpick{display:flex;gap:6px;align-items:center}
+  .deckpick .name{font-family:ui-monospace,Menlo,monospace;font-size:.8rem;color:#fff;background:var(--accent2);border-radius:8px;padding:6px 12px}
+  .deckpick input{font-family:ui-monospace,Menlo,monospace;font-size:.75rem;color:#8a8aa0;background:#14141c;border:1px solid #23232e;border-radius:8px;padding:6px 10px;width:12em}
+  .count{font-family:ui-monospace,Menlo,monospace;font-size:1rem;color:#9a9ab0;text-align:right}
+  .count b{color:var(--accent);font-size:1.5rem}
+  .count .who{display:block;font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:#6a6a80;margin-top:2px}
+  main{flex:1;display:grid;grid-template-columns:1.55fr 1fr;gap:20px;padding:18px 24px;min-height:0}
+  .panel{display:flex;flex-direction:column;min-height:0}
+  .lab{font-family:ui-monospace,Menlo,monospace;text-transform:uppercase;letter-spacing:.16em;font-size:.72rem;color:#8a8aa0;margin-bottom:10px;display:flex;align-items:center;gap:.5rem}
+  .lab .tag{margin-left:auto;color:#cfcfe0;background:#14141c;border:1px solid #23232e;border-radius:6px;padding:3px 8px;letter-spacing:.08em}
+  .lab .tag.over{color:var(--late);border-color:rgba(255,107,107,.4)}
+  .frame{position:relative;border-radius:14px;overflow:hidden;border:1px solid #23232e;background:#111;flex:1;min-height:0}
+  .frame iframe{position:absolute;top:0;left:0;width:1600px;height:900px;border:0;transform-origin:top left;transform:scale(var(--s,1))}
+  .right{display:flex;flex-direction:column;gap:16px;min-height:0}
+  .next-wrap{flex:0 0 auto;height:36%;display:flex;flex-direction:column}
+  .notes-wrap{flex:1;display:flex;flex-direction:column;min-height:0}
+  .notes{flex:1;background:#14141c;border:1px solid #23232e;border-radius:14px;padding:18px 20px;overflow:auto;font-size:1.18rem;line-height:1.5;color:#d6d6e4;white-space:pre-wrap}
+  .notes.empty{color:#5a5a70;font-style:italic}
+  footer{display:flex;gap:12px;justify-content:center;align-items:center;padding:12px;border-top:1px solid #1c1c26;flex-shrink:0}
+  .nav{background:var(--accent2);color:#fff;border:0;border-radius:12px;padding:11px 26px;font-weight:700;font-size:1rem;cursor:pointer}
+  .nav:hover{background:var(--accent)}
+  .nav.ghost{background:#1c1c26;color:#cfcfe0}
+  .hintbar{font-family:ui-monospace,Menlo,monospace;font-size:.7rem;color:#5a5a70;margin-left:16px}
+</style>
+</head>
+<body>
+<header>
+  <div class="clockbox">
+    <span class="timer" id="timer">00:00</span>
+    <span class="delta" id="delta">—</span>
+    <div class="tbtns">
+      <button class="mini" id="t-start">iniciar</button>
+      <button class="mini" id="t-reset">zerar</button>
+    </div>
+  </div>
+  <div class="deckpick">
+    <span class="name" id="deckname">—</span>
+    <input id="deckinput" placeholder="trocar deck… (Enter)" title="Nome do arquivo do deck (ex.: dia-1 ou dia-1.html)">
+  </div>
+  <div class="count">
+    slide <b id="cur">1</b><span id="tot"> / ?</span>
+    <span class="who" id="who">—</span>
+  </div>
+</header>
+
+<main>
+  <div class="panel">
+    <div class="lab">agora <span class="tag" id="slideclock">—</span></div>
+    <div class="frame"><iframe id="cur-frame"></iframe></div>
+  </div>
+  <div class="right">
+    <div class="next-wrap">
+      <div class="lab">a seguir <span class="tag" id="nextlabel"></span></div>
+      <div class="frame"><iframe id="next-frame"></iframe></div>
+    </div>
+    <div class="notes-wrap">
+      <div class="lab">nota de palco</div>
+      <div class="notes empty" id="note-text">sem nota neste slide</div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <button class="nav ghost" id="prev">← anterior</button>
+  <button class="nav" id="next">próximo →</button>
+  <span class="hintbar">setas ou espaço navegam · o relógio compara o real com o planejado</span>
+</footer>
+
+<script src="engine.js"></script>
+<script>
+  const qs = new URLSearchParams(location.search);
+  const rawDeck = qs.get('deck') || 'index.html';
+  const FILE = /\.html?$/.test(rawDeck) ? rawDeck : rawDeck + '.html';
+  const SLUG = FILE.replace(/\.html?$/, '');
+  const ID = qs.get('id') || SLUG;
+
+  document.getElementById('deckname').textContent = SLUG;
+  const input = document.getElementById('deckinput');
+  input.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || !input.value.trim()) return;
+    location.href = '?deck=' + encodeURIComponent(input.value.trim());
+  });
+  input.addEventListener('keydown', (e) => e.stopPropagation());   // digitar não navega slides
+
+  const bus = Deck.bus(ID, 'presenter');
+
+  let cur = 0, total = 0;
+  let slideMin = 0;        // minutos alvo do slide atual
+  let plannedBefore = 0;   // minutos que deveriam ter passado até chegar aqui
+  let slideEnteredAt = Date.now();
+
+  const cf = document.getElementById('cur-frame');
+  const nf = document.getElementById('next-frame');
+  const curEl = document.getElementById('cur');
+  const totEl = document.getElementById('tot');
+  const whoEl = document.getElementById('who');
+  const noteEl = document.getElementById('note-text');
+  const nextLabelEl = document.getElementById('nextlabel');
+  const slideClockEl = document.getElementById('slideclock');
+  const deltaEl = document.getElementById('delta');
+
+  const mmss = (s) => {
+    const neg = s < 0; s = Math.abs(Math.round(s));
+    return (neg ? '−' : '') + String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  };
+
+  // ajusta a escala das miniaturas ao tamanho real de cada moldura
+  function fitFrames() {
+    document.querySelectorAll('.frame').forEach((f) => {
+      const r = f.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      f.style.setProperty('--s', Math.min(r.width / 1600, r.height / 900));
+    });
+  }
+  window.addEventListener('resize', fitFrames);
+
+  function renderFrames() {
+    cf.src = FILE + '?s=' + cur + '&still=1';
+    nf.src = FILE + '?s=' + Math.min(cur + 1, Math.max(total - 1, 0)) + '&still=1';
+    fitFrames();
+  }
+
+  function applyMeta(d) {
+    curEl.textContent = cur + 1;
+    totEl.textContent = ' / ' + (total || '?');
+    const owner = d.owner === 'default' ? '' : d.owner;
+    whoEl.textContent = [owner, d.label].filter(Boolean).join(' · ') || '—';
+    const note = (d.note || '').trim();
+    noteEl.innerHTML = note || 'sem nota neste slide';
+    noteEl.classList.toggle('empty', !note);
+    nextLabelEl.textContent = (d.next && d.next.label) ? d.next.label : '';
+    slideMin = d.min || 0;
+    plannedBefore = d.plannedBefore || 0;
+    slideEnteredAt = Date.now();
+  }
+
+  let synced = false;
+  const handle = (d) => {
+    if (!d || d.type !== 'slide') return;
+    const moved = d.index !== cur;
+    cur = d.index;
+    if (d.total) total = d.total;
+    applyMeta(d);
+    // o primeiro sync sempre re-renderiza: é ele que traz o total — sem isso
+    // o painel "a seguir" fica preso no slide 0
+    if (moved || !synced) { synced = true; renderFrames(); }
+  };
+  bus.onMessage(handle);
+  const last = bus.last();
+  if (last) handle(last);
+  bus.post({ type: 'cmd', cmd: 'sync' });
+
+  document.getElementById('prev').onclick = () => bus.post({ type: 'cmd', cmd: 'prev' });
+  document.getElementById('next').onclick = () => bus.post({ type: 'cmd', cmd: 'next' });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === ' ') bus.post({ type: 'cmd', cmd: 'next' });
+    if (e.key === 'ArrowLeft') bus.post({ type: 'cmd', cmd: 'prev' });
+  });
+
+  /* ---------- relógios ---------- */
+  let t0 = null;
+  const tEl = document.getElementById('timer');
+
+  function tick() {
+    const now = Date.now();
+
+    // cronômetro geral
+    const elapsed = t0 ? (now - t0) / 1000 : 0;
+    tEl.textContent = mmss(elapsed);
+
+    // atraso acumulado: real menos planejado até este ponto
+    if (t0) {
+      const drift = elapsed - plannedBefore * 60;
+      deltaEl.textContent = (drift >= 0 ? '+' : '') + mmss(drift) + (drift >= 0 ? ' atrasado' : ' adiantado');
+      deltaEl.className = 'delta ' + (Math.abs(drift) < 60 ? '' : (drift > 0 ? 'late' : 'early'));
+    }
+
+    // relógio do slide atual contra o alvo
+    const onSlide = (now - slideEnteredAt) / 1000;
+    if (slideMin > 0) {
+      const left = slideMin * 60 - onSlide;
+      slideClockEl.textContent = (left >= 0 ? 'resta ' : 'passou ') + mmss(left) + ' · alvo ' + mmss(slideMin * 60);
+      slideClockEl.className = 'tag' + (left < 0 ? ' over' : '');
+    } else {
+      slideClockEl.textContent = mmss(onSlide) + ' neste slide';
+      slideClockEl.className = 'tag';
+    }
+
+    requestAnimationFrame(tick);
+  }
+
+  document.getElementById('t-start').onclick = (ev) => {
+    if (t0) { t0 = null; tEl.classList.remove('run'); ev.target.textContent = 'iniciar'; }
+    else { t0 = Date.now(); tEl.classList.add('run'); ev.target.textContent = 'pausar'; }
+  };
+  document.getElementById('t-reset').onclick = () => {
+    t0 = null; tEl.classList.remove('run'); tEl.textContent = '00:00';
+    deltaEl.textContent = '—'; deltaEl.className = 'delta';
+    document.getElementById('t-start').textContent = 'iniciar';
+  };
+
+  renderFrames();
+  fitFrames();
+  tick();
+</script>
+</body>
+</html>

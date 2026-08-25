@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Deck</title>
+
+<!-- Fontes da marca: carregue aqui e nomeie em --deck-font no theme.css.
+     Para funcionar 100% offline, prefira @font-face com woff2 locais. -->
+<!-- <link href="https://fonts.googleapis.com/css2?family=...&display=swap" rel="stylesheet"> -->
+
+<!-- Chrome estrutural (verbatim) e DEPOIS o theme (tudo que é visual). -->
+<link rel="stylesheet" href="engine.css">
+<link rel="stylesheet" href="theme.css">
+</head>
+
+<!-- O motor cria sozinho o chrome (progresso, contador, botões, dica, TOC).
+     data-deck-id: defina um nome estável se servir mais de um deck do mesmo
+     lugar. data-presenter: caminho do presenter, se não for o padrão. -->
+<body>
+
+<main id="deck">
+
+  <!-- CAPA — nível module abre um grupo no TOC. -->
+  <section class="slide center" data-sidebar-level="module" data-sidebar-label="Abertura" data-min="1">
+    <div class="wrap center stack">
+      <p class="kicker anim"><span class="dot"></span> Seu kicker</p>
+      <h1 class="mega anim">Título da <span class="grad-text">apresentação</span></h1>
+      <p class="lead anim" style="max-width: 40ch;">A promessa da talk em uma linha.</p>
+    </div>
+    <aside class="notes">Boas-vindas. Enquadre o tema em uma frase.</aside>
+  </section>
+
+  <!-- Nível section: marcador médio no TOC; aparece no indicador. -->
+  <section class="slide" data-sidebar-level="section" data-sidebar-label="Primeira ideia" data-min="2">
+    <div class="wrap">
+      <div class="center">
+        <p class="kicker anim"><span class="dot"></span> Kicker da seção</p>
+        <h2 class="h2 anim" style="margin-bottom: 1.6rem;">Uma afirmação que merece um slide</h2>
+      </div>
+      <div class="grid g3">
+        <div class="card anim"><h3>Um</h3><p>Ponto de apoio.</p></div>
+        <div class="card" data-step="1"><h3>Dois</h3><p>Aparece no primeiro clique.</p></div>
+        <div class="card accent" data-step="2"><h3>Três</h3><p>O que importa — no segundo.</p></div>
+      </div>
+    </div>
+    <aside class="notes">Apresente a estrutura; os passos 1 e 2 entram no clique — segure o punchline.</aside>
+  </section>
+
+  <!-- Nível slide (default): folha sob a seção corrente. -->
+  <section class="slide center" data-sidebar-label="A frase" data-min="1">
+    <div class="wrap center">
+      <h2 class="mega anim">Uma linha que <span class="grad-text">fica.</span></h2>
+      <p class="lead anim" style="margin-top: 1.2rem; max-width: 42ch;">O reenquadramento em palavras simples.</p>
+    </div>
+    <aside class="notes">Pausa antes do reenquadramento. Deixe assentar.</aside>
+  </section>
+
+  <!-- FECHO -->
+  <section class="slide center" data-sidebar-level="module" data-sidebar-label="Fecho" data-min="1">
+    <div class="wrap center stack">
+      <h2 class="title anim">Obrigado.</h2>
+      <p class="body anim">Contato / próximo passo.</p>
+    </div>
+    <aside class="notes">Feche caloroso. Convide para o próximo passo.</aside>
+  </section>
+
+</main>
+
+<!-- motor (verbatim). edit.js é opcional — remova para desligar a edição. -->
+<script src="engine.js"></script>
+<script src="edit.js"></script>
+</body>
+</html>

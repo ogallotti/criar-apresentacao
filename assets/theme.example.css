@@ -1,0 +1,111 @@
+/* ============================================================
+   THEME — o ÚNICO lugar onde a identidade visual vive.
+
+   Copie como theme.css e faça dele o seu. Tudo aqui é
+   placeholder deliberadamente cru (fontes de sistema, um accent
+   neutro) para nunca parecer "pronto" antes do rebrand.
+   O engine.css posiciona o chrome; este arquivo decide a cara.
+
+   Duas partes:
+   1) Tokens — alimentam o chrome do motor (lidos pelo engine.css).
+   2) Componentes — a linguagem visual do conteúdo (títulos,
+      kickers, cards, grades, pills, slides escuros…). Restyle à
+      vontade; crie os seus. Os nomes são convenção do guia de
+      autoria, não contrato do motor.
+   ============================================================ */
+
+/* ---------- 1) tokens (consumidos pelo engine.css) ---------- */
+:root {
+  --deck-bg: #0c0c10;
+  --deck-fg: #eceef2;
+  --deck-accent: #6c5ce7;          /* troque pela cor da marca */
+  --deck-accent-2: #a78bfa;        /* secundária para gradientes */
+  --deck-muted: rgba(236, 238, 242, .5);
+  --deck-line: rgba(236, 238, 242, .14);
+  --deck-elevated: rgba(236, 238, 242, .05);
+  --deck-danger: #e0566b;
+
+  --deck-maxw: 1180px;
+  --deck-pad: clamp(1.5rem, 5vw, 5rem);
+
+  /* carregue as fontes da marca no <head> do deck e nomeie aqui */
+  --deck-font: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  --deck-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --deck-ease: cubic-bezier(.22, 1, .36, 1);
+
+  /* tokens só de conteúdo */
+  --grad: linear-gradient(120deg, var(--deck-accent), var(--deck-accent-2));
+  --card-bg: rgba(236, 238, 242, .04);
+  --card-line: rgba(236, 238, 242, .12);
+  --radius: 16px;
+
+  /* accents por apresentador (opcional: tintura de TOC + progresso) */
+  --deck-owner-a: #6c5ce7;
+  --deck-owner-b: #2dd4bf;
+}
+
+/* ---------- tintura por apresentador (opcional) ---------- */
+body[data-owner='a'] #progress { background: var(--deck-owner-a); }
+body[data-owner='b'] #progress { background: var(--deck-owner-b); }
+.sidebar-item[data-owner='a']:not(.active)::before { background: color-mix(in srgb, var(--deck-owner-a) 70%, transparent); }
+.sidebar-item[data-owner='b']:not(.active)::before { background: color-mix(in srgb, var(--deck-owner-b) 70%, transparent); }
+
+/* ---------- 2) componentes de conteúdo ---------- */
+/* escala tipográfica */
+.mega   { font-size: clamp(2.4rem, 6vw, 4.6rem); font-weight: 800; line-height: 1.02; letter-spacing: -.02em; margin: 0; }
+.title  { font-size: clamp(1.9rem, 4.2vw, 3.1rem); font-weight: 800; line-height: 1.06; margin: 0; }
+.h2     { font-size: clamp(1.5rem, 3vw, 2.3rem); font-weight: 700; line-height: 1.12; margin: 0; }
+h3      { font-size: 1.15rem; font-weight: 700; margin: 0 0 .4rem; }
+.lead   { font-size: clamp(1.05rem, 1.6vw, 1.35rem); line-height: 1.5; color: var(--deck-fg); opacity: .92; margin: 0; }
+.body   { font-size: 1rem; line-height: 1.55; color: var(--deck-muted); margin: 0; }
+
+.kicker {
+  display: inline-flex; align-items: center; gap: .5em;
+  font-family: var(--deck-mono); font-size: .75rem; text-transform: uppercase;
+  letter-spacing: .16em; color: var(--deck-accent); margin: 0 0 1rem;
+}
+.kicker .dot { width: .5em; height: .5em; border-radius: 50%; background: var(--deck-accent); }
+
+/* destaques */
+.hl { color: var(--deck-accent); font-weight: 600; }
+.grad-text { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* empilhamento para capa/fecho */
+.stack > * + * { margin-top: 1.2rem; }
+
+/* cards + grades */
+.grid { display: grid; gap: 1rem; width: 100%; }
+.g2 { grid-template-columns: repeat(2, 1fr); }
+.g3 { grid-template-columns: repeat(3, 1fr); }
+.g4 { grid-template-columns: repeat(4, 1fr); }
+.card {
+  background: var(--card-bg); border: 1px solid var(--card-line);
+  border-radius: var(--radius); padding: 1.5rem; text-align: left;
+}
+.card.accent { border-color: var(--deck-accent); background: color-mix(in srgb, var(--deck-accent) 10%, transparent); }
+.card p { color: var(--deck-muted); font-size: .95rem; line-height: 1.5; margin: 0; }
+.card .ic { font-size: 2rem; color: var(--deck-accent); display: block; margin-bottom: .6rem; }
+
+/* pills */
+.pill {
+  display: inline-flex; align-items: center; gap: .4em;
+  border: 1px solid var(--deck-line); border-radius: 999px;
+  padding: .4em .9em; font-size: .85rem; color: var(--deck-fg);
+}
+
+/* slide escuro / full-bleed (o motor liga body.on-dark para o chrome) */
+.slide.dark { background: linear-gradient(165deg, #1a1438 0%, #0c0c10 70%); }
+body.on-dark .nav-btn { background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .22); }
+
+/* tema escuro global (tecla D) — este exemplo já é escuro; num theme claro,
+   redefina os tokens aqui:
+body.theme-dark { --deck-bg:#101014; --deck-fg:#f0f0f4; --deck-line:rgba(255,255,255,.14); }
+*/
+
+/* modo painel de LED (tecla L) — some com o que não se lê de longe:
+body.led .kicker, body.led .body { display: none; }
+body.led .mega { font-size: clamp(3rem, 8vw, 6.5rem); }
+*/
+
+@media (max-width: 900px) { .g3, .g4 { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
